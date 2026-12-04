@@ -201,6 +201,10 @@
     .action-zone {
       margin-top: 26px;
       text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 16px;
     }
 
     .btn-pulse {
@@ -245,6 +249,36 @@
       transform: scale(0.98);
     }
 
+    /* Zone éphémère d'importation de la rondache */
+    .setup-controls {
+      margin-top: 4px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .btn-upload {
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px dashed #334155;
+      color: #94a3b8;
+      padding: 10px 18px;
+      border-radius: 999px;
+      font-family: 'Montserrat', sans-serif;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .btn-upload:hover {
+      border-color: var(--gold);
+      color: var(--gold);
+      background: rgba(30, 41, 59, 0.9);
+    }
+
     /* Écran de révélation des vœux */
     .wishes-reveal {
       display: none;
@@ -266,20 +300,34 @@
 
     /* Conteneur de la rondache officielle strictement fidèle et intacte */
     .patch-wrapper {
-      display: flex;
+      display: none;
       align-items: center;
       justify-content: center;
       margin: 0 auto 20px;
+      animation: heartbeat 1.4s infinite ease-in-out;
+    }
+
+    .patch-wrapper.has-image {
+      display: flex;
     }
 
     .patch-wrapper img {
       display: block;
       max-width: 240px;
+      max-height: 220px;
       width: auto;
       height: auto;
-      border-radius: 0;
+      border-radius: 6px;
       border: none;
-      filter: none;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.65);
+    }
+
+    @keyframes heartbeat {
+      0%, 100% { transform: scale(1); }
+      14% { transform: scale(1.05); }
+      28% { transform: scale(1); }
+      42% { transform: scale(1.05); }
+      70% { transform: scale(1); }
     }
 
     .wishes-title {
@@ -307,24 +355,33 @@
       color: var(--gold);
       font-size: 1.08rem;
       letter-spacing: 0.5px;
-      margin-bottom: 20px;
     }
 
-    .btn-replay {
-      background: transparent;
-      border: 1px solid #334155;
-      color: #94a3b8;
-      padding: 8px 18px;
-      border-radius: 999px;
-      font-family: 'Share Tech Mono', monospace;
-      font-size: 0.82rem;
-      cursor: pointer;
-      transition: all 0.2s ease;
+    /* Notification toast temporaire */
+    .toast-msg {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: #0f172a;
+      border: 1px solid var(--ecg-green);
+      color: #e2e8f0;
+      padding: 12px 22px;
+      border-radius: 12px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.8);
+      z-index: 50;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.35s ease, transform 0.35s ease;
+      text-align: center;
+      max-width: 92vw;
     }
 
-    .btn-replay:hover {
-      border-color: var(--ecg-green);
-      color: var(--ecg-green);
+    .toast-msg.visible {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
     }
 
     /* Canvas des confettis en arrière-plan */
@@ -346,9 +403,9 @@
     <header class="top-bar">
       <div class="status-badge">
         <span class="dot" id="statusDot"></span>
-        <span id="statusText">UNITÉ MOBILE VENDEENNE // EN ATTENTE DE SIGNAL 2027</span>
+        <span id="statusText">UNITÉ MOBILE GGD85 // EN ATTENTE DE SIGNAL 2027</span>
       </div>
-      <div>CELLULE SECOURISME // GGD85</div>
+      <div>SEC-85 // DÉRIVATION II</div>
     </header>
 
     <!-- Écran 1 : Monitoring cardiaque en direct -->
@@ -362,46 +419,48 @@
         <aside class="vitals-panel" aria-label="Constantes vitales">
           <div class="vital-item">
             <label>FC (BPM)</label>
-            <div class="vital-value" id="bpmVal">85</div>
+            <div class="vital-value" id="bpmVal">68</div>
           </div>
           <div class="vital-item">
             <label>SPO2 (%)</label>
             <div class="vital-value">99%</div>
           </div>
           <div class="vital-item">
-            <label>INDICE FORMATION</label>
-            <div class="vital-value gold" id="cohesionVal">EXCELLENT</div>
+            <label>INDICE COHÉSION</label>
+            <div class="vital-value gold" id="cohesionVal">STABLE</div>
           </div>
         </aside>
       </div>
 
       <div class="action-zone">
         <button type="button" class="btn-pulse" id="pulseBtn">
-          <span>💙 Prendre le pouls de 2027 💙 </span>
+          <span>❤️ Prendre le pouls de 2027</span>
         </button>
+
+        <!-- Contrôle d'importation auto-supprimé après sélection de l'image -->
+        <div class="setup-controls" id="setupControls">
+          <button type="button" class="btn-upload" id="uploadTriggerBtn">
+            <span>📁 Charger la rondache (image)</span>
+          </button>
+          <input type="file" id="patchFileInput" accept="image/*" style="display: none;" />
+        </div>
       </div>
     </section>
 
     <!-- Écran 2 : Révélation de la rondache et des vœux -->
     <section class="wishes-reveal" id="wishesScreen" aria-live="polite">
-      <!-- Tout en haut : Rondache officielle strictement fidèle et intacte -->
-      <div class="patch-wrapper">
-        <img
-          src="1000065785.jpg"
-          onerror="if(!this.dataset.tried){this.dataset.tried='1';this.src='https://lh3.googleusercontent.com/gg-dl/AOI_d__nQ8z7o6F8N_1mN7k7N-F-8zQ9N9v_1k7N-F-8zQ9N9v_1k7N-F-8zQ9N9v_1k7N-F-8zQ9=s1024';}"
-          alt="Rondache officielle Gendarmerie Nationale - Cellule Secourisme GGD85"
-        />
+      <div class="patch-wrapper" id="patchWrapper">
+        <img id="patchImg" src="" alt="Rondache Cellule Secourisme GGD85" />
       </div>
 
       <h1 class="wishes-title">Excellente Année 2027 !</h1>
 
       <p class="wishes-text">
-        Du bocage jusqu'à l'océan, que cette nouvelle année batte au rythme de la santé, de la solidarité et de la réussite dans toutes vos missions. Parce que chaque geste compte et que la cohésion reste notre plus belle force, nous vous adressons nos vœux les plus chaleureux.
+        Du bocage jusqu'à l'océan, que cette nouvelle année batte au rythme de la santé, de la solidarité et de la réussite dans toutes vos missions.<br /><br />
+        Parce que chaque geste compte et que la cohésion reste notre plus belle force, nous vous adressons nos vœux les plus chaleureux.
       </p>
 
       <div class="signature">— Les formateurs de la Cellule Secourisme du GGD85 —</div>
-
-      <button type="button" class="btn-replay" id="replayBtn">↻ Revenir au moniteur</button>
     </section>
   </main>
 
@@ -493,7 +552,8 @@
       // Bip sonore synchronisé avec le pic R
       if (beatTimer >= 0.22 && !beepTriggered) {
         beepTriggered = true;
-        if (audioCtx && document.getElementById('initialScreen').style.display !== 'none') {
+        const initScreen = document.getElementById('initialScreen');
+        if (audioCtx && initScreen && initScreen.style.display !== 'none') {
           playBeep(boostMode ? 1046 : 880, 0.07, 0.035);
         }
       }
@@ -521,8 +581,6 @@
     }
 
     // Pluie de confettis tricolores et dorés en arrière-plan
-    let confettiAnimId = null;
-
     function launchConfetti() {
       const cCanvas = document.getElementById('confettiCanvas');
       const cCtx = cCanvas.getContext('2d');
@@ -553,21 +611,10 @@
           cCtx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
           cCtx.fill();
         });
-        confettiAnimId = requestAnimationFrame(animateConfetti);
+        requestAnimationFrame(animateConfetti);
       }
 
-      if (confettiAnimId) cancelAnimationFrame(confettiAnimId);
       animateConfetti();
-    }
-
-    function stopConfetti() {
-      if (confettiAnimId) {
-        cancelAnimationFrame(confettiAnimId);
-        confettiAnimId = null;
-      }
-      const cCanvas = document.getElementById('confettiCanvas');
-      const cCtx = cCanvas.getContext('2d');
-      cCtx.clearRect(0, 0, cCanvas.width, cCanvas.height);
     }
 
     // Séquence interactive au clic sur "Prendre le pouls de 2027"
@@ -608,33 +655,111 @@
       }, 1150);
     }
 
-    // Retour vers l'écran du moniteur
-    function resetMonitor() {
-      stopConfetti();
-      boostMode = false;
-      speed = 2.5;
-      x = 0;
+    document.getElementById('pulseBtn').addEventListener('click', triggerWishes);
 
-      const bpmEl = document.getElementById('bpmVal');
-      const cohesionEl = document.getElementById('cohesionVal');
-      const statusTextEl = document.getElementById('statusText');
-      const statusDotEl = document.getElementById('statusDot');
+    // Affichage d'une notification toast temporaire
+    function showToast(message) {
+      const existing = document.getElementById('tempToast');
+      if (existing) existing.remove();
 
-      bpmEl.innerText = '68';
-      bpmEl.classList.remove('red');
-      cohesionEl.innerText = 'STABLE';
-      statusTextEl.innerText = 'UNITÉ MOBILE GGD85 // EN ATTENTE DE SIGNAL 2027';
-      statusDotEl.style.background = '#00ff66';
-      statusDotEl.style.boxShadow = '0 0 10px #00ff66';
+      const toast = document.createElement('div');
+      toast.id = 'tempToast';
+      toast.className = 'toast-msg';
+      toast.textContent = message;
+      document.body.appendChild(toast);
 
-      document.getElementById('wishesScreen').style.display = 'none';
-      document.getElementById('initialScreen').style.display = 'block';
-      resizeCanvas();
-      ctx.clearRect(0, 0, width, height);
+      requestAnimationFrame(() => {
+        toast.classList.add('visible');
+      });
+
+      setTimeout(() => {
+        toast.classList.remove('visible');
+        setTimeout(() => {
+          if (toast.parentNode) toast.remove();
+        }, 400);
+      }, 3000);
     }
 
-    document.getElementById('pulseBtn').addEventListener('click', triggerWishes);
-    document.getElementById('replayBtn').addEventListener('click', resetMonitor);
+    // Export d'un fichier HTML autonome sans les contrôles d'importation
+    function exportCleanStandaloneHTML() {
+      const clonedDoc = document.documentElement.cloneNode(true);
+
+      // Suppression définitive du bloc #setupControls dans la copie exportée
+      const setupInClone = clonedDoc.querySelector('#setupControls');
+      if (setupInClone) {
+        setupInClone.remove();
+      }
+
+      // Suppression d'éventuels éléments temporaires (toast, styles injectés)
+      const toastInClone = clonedDoc.querySelector('#tempToast');
+      if (toastInClone) {
+        toastInClone.remove();
+      }
+
+      // Réinitialisation propre des attributs dynamiques des canvas dans le DOM cloné
+      const ecgInClone = clonedDoc.querySelector('#ecgCanvas');
+      if (ecgInClone) {
+        ecgInClone.removeAttribute('width');
+        ecgInClone.removeAttribute('height');
+      }
+      const confInClone = clonedDoc.querySelector('#confettiCanvas');
+      if (confInClone) {
+        confInClone.removeAttribute('width');
+        confInClone.removeAttribute('height');
+      }
+
+      const finalHtml = '<!DOCTYPE html>\n' + clonedDoc.outerHTML;
+      const blob = new Blob([finalHtml], { type: 'text/html;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+
+      const downloadLink = document.createElement('a');
+      downloadLink.href = url;
+      downloadLink.download = 'voeux-2027-ggd85.html';
+      document.body.appendChild(downloadLink);
+      downloadLink.click();
+      document.body.removeChild(downloadLink);
+
+      setTimeout(() => URL.revokeObjectURL(url), 2000);
+    }
+
+    // Gestion de l'importation manuelle de la rondache
+    const uploadTriggerBtn = document.getElementById('uploadTriggerBtn');
+    const patchFileInput = document.getElementById('patchFileInput');
+
+    if (uploadTriggerBtn && patchFileInput) {
+      uploadTriggerBtn.addEventListener('click', () => {
+        patchFileInput.click();
+      });
+
+      patchFileInput.addEventListener('change', (event) => {
+        const file = event.target.files && event.target.files[0];
+        if (!file) return;
+
+        const reader = new FileReader();
+        reader.onload = function (loadEvent) {
+          const base64DataUrl = loadEvent.target.result;
+          const patchImg = document.getElementById('patchImg');
+          const patchWrapper = document.getElementById('patchWrapper');
+          const setupControls = document.getElementById('setupControls');
+
+          // Intégration directe du flux Base64 sans altération
+          patchImg.setAttribute('src', base64DataUrl);
+          patchWrapper.classList.add('has-image');
+
+          // Suppression immédiate du bouton dans la vue actuelle
+          if (setupControls) {
+            setupControls.remove();
+          }
+
+          // Export automatique du fichier HTML final propre
+          exportCleanStandaloneHTML();
+
+          // Confirmation visuelle temporaire (3 secondes)
+          showToast('Rondache intégrée ! Le fichier autonome prêt à partager a été téléchargé.');
+        };
+        reader.readAsDataURL(file);
+      });
+    }
 
     window.addEventListener('resize', () => {
       const cCanvas = document.getElementById('confettiCanvas');
@@ -647,6 +772,13 @@
       resizeCanvas();
       lastY = height / 2;
       drawECG();
+
+      // Si une image est déjà embarquée dans #patchImg (ex: fichier exporté), afficher son conteneur
+      const patchImg = document.getElementById('patchImg');
+      const patchWrapper = document.getElementById('patchWrapper');
+      if (patchImg && patchImg.getAttribute('src') && patchImg.getAttribute('src').startsWith('data:image/')) {
+        patchWrapper.classList.add('has-image');
+      }
     };
   </script>
 </body>
