@@ -88,6 +88,38 @@
       gap: 10px;
     }
 
+    .top-bar-right {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .audio-btn {
+      background: rgba(15, 23, 42, 0.9);
+      color: var(--ecg-green);
+      border: 1px solid #29415e;
+      border-radius: 8px;
+      padding: 6px 11px;
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 0.82rem;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+    }
+
+    .audio-btn:hover {
+      background: rgba(30, 41, 59, 0.95);
+      border-color: var(--ecg-green);
+    }
+
+    .audio-btn.muted {
+      color: #94a3b8;
+      border-color: #334155;
+    }
+
     .dot {
       width: 10px;
       height: 10px;
@@ -209,7 +241,7 @@
       transform: scale(0.98);
     }
 
-    /* Écran de révélation des vœux (sans image de rondache) */
+    /* Écran de révélation des vœux */
     .wishes-reveal {
       display: none;
       text-align: center;
@@ -275,7 +307,13 @@
         <span class="dot" id="statusDot"></span>
         <span id="statusText">UNITÉ MOBILE VENDEENNE // EN ATTENTE DE SIGNAL 2027</span>
       </div>
-      <div>CELLULE SECOURISME // GGD85</div>
+      <div class="top-bar-right">
+        <button type="button" class="audio-btn" id="audioToggleBtn" aria-pressed="true" title="Activer ou couper le son du moniteur">
+          <span id="audioIcon">🔊</span>
+          <span id="audioLabel">SON ECG ACTIF</span>
+        </button>
+        <div>CELLULE SECOURISME // GGD85</div>
+      </div>
     </header>
 
     <!-- Écran initial : ECG et constantes vitales -->
@@ -320,31 +358,139 @@
   </main>
 
   <script>
-    // Synthèse sonore discrète via Web Audio API (sans fichier audio externe)
+    // Moteur audio Web Audio API pour les bips ECG synchronisés et le carillon final
     let audioCtx = null;
+    let isMuted = false;
+    let isUnlocked = false;
+    let boostMode = false;
+    let accelProgress = 0; // Progression de 0 (68 BPM normal) à 1 (accélération rapide)
 
-    function playBeep(freq = 880, duration = 0.08, vol = 0.045) {
-      try {
-        if (!audioCtx) {
-          audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-        }
-        if (audioCtx.state === 'suspended') {
-          audioCtx.resume();
-        }
-        const osc = audioCtx.createOscillator();
-        const gain = audioCtx.createGain();
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
-        gain.gain.setValueAtTime(vol, audioCtx.currentTime);
-        gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + duration);
-        osc.connect(gain);
-        gain.connect(audioCtx.destination);
-        osc.start();
-        osc.stop(audioCtx.currentTime + duration);
-      } catch (e) {
-        // Ignore si l'audio n'est pas encore autorisé par le navigateur
+    const audioToggleBtn = document.getElementById('audioToggleBtn');
+    const audioIcon = document.getElementById('audioIcon');
+    const audioLabel = document.getElementById('audioLabel');
+
+    function updateAudioButtonUI() {
+      if (isMuted) {
+        audioToggleBtn.classList.add('muted');
+        audioToggleBtn.setAttribute('aria-pressed', 'false');
+        audioIcon.textContent = '🔇';
+        audioLabel.textContent = 'SON COUPÉ';
+      } else {
+        audioToggleBtn.classList.remove('muted');
+        audioToggleBtn.setAttribute('aria-pressed', 'true');
+        audioIcon.textContent = isUnlocked ? '🔊' : '🔈';
+        audioLabel.textContent = isUnlocked ? 'SON ECG ACTIF' : 'ACTIVER SON ECG';
       }
     }
+
+    // Déverrouille ou reprend l'AudioContext à la suite d'un geste utilisateur
+    async function unlockAudioContext() {
+      try {
+        if (!audioCtx) {
+          const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+          if (!AudioContextClass) return false;
+          audioCtx = new AudioContextClass();
+        }
+        if (audioCtx.state === 'suspended') {
+          await audioCtx.resume();
+        }
+        isUnlocked = audioCtx.state === 'running';
+        updateAudioButtonUI();
+        return isUnlocked;
+      } catch (e) {
+        return false;
+      }
+    }
+
+    // Joue un bip de scope médical propre avec enveloppe d'attaque et de relâchement sans clic
+    function playMonitorBeep(freq = 880, duration = 0.085, peakGain = 0.06) {
+      if (isMuted || !audioCtx || audioCtx.state !== 'running') return;
+
+      try {
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const overtone = audioCtx.createOscillator();
+        const overtoneGain = audioCtx.createGain();
+        const masterGain = audioCtx.createGain();
+
+        // Ton principal doux de moniteur (sinusoïde)
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, now);
+
+        // Légère harmonique triangulaire discrète pour un rendu réaliste de scope
+        overtone.type = 'triangle';
+        overtone.frequency.setValueAtTime(freq * 2, now);
+        overtoneGain.gain.setValueAtTime(0.14, now);
+
+        // Enveloppe douce pour éviter tout claquement numérique
+        masterGain.gain.setValueAtTime(0.0001, now);
+        masterGain.gain.linearRampToValueAtTime(peakGain, now + 0.008);
+        masterGain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+        osc.connect(masterGain);
+        overtone.connect(overtoneGain);
+        overtoneGain.connect(masterGain);
+        masterGain.connect(audioCtx.destination);
+
+        osc.start(now);
+        overtone.start(now);
+
+        const stopTime = now + duration + 0.015;
+        osc.stop(stopTime);
+        overtone.stop(stopTime);
+      } catch (e) {
+        // Sécurité si l'environnement audio est indisponible
+      }
+    }
+
+    // Carillon ascendant final lors de la transmission des vœux
+    function playCelebrationChime() {
+      if (isMuted || !audioCtx || audioCtx.state !== 'running') return;
+      const notes = [
+        { freq: 523.25, delay: 0, dur: 0.14, vol: 0.075 },
+        { freq: 659.25, delay: 120, dur: 0.14, vol: 0.075 },
+        { freq: 783.99, delay: 240, dur: 0.16, vol: 0.08 },
+        { freq: 1046.50, delay: 380, dur: 0.42, vol: 0.095 }
+      ];
+      notes.forEach((n) => {
+        setTimeout(() => playMonitorBeep(n.freq, n.dur, n.vol), n.delay);
+      });
+    }
+
+    // Bouton Mute / Unmute dans la barre supérieure
+    audioToggleBtn.addEventListener('click', async (event) => {
+      event.stopPropagation();
+      if (isMuted) {
+        isMuted = false;
+        const ok = await unlockAudioContext();
+        updateAudioButtonUI();
+        if (ok) {
+          playMonitorBeep(880, 0.075, 0.055);
+        }
+      } else if (!isUnlocked) {
+        const ok = await unlockAudioContext();
+        updateAudioButtonUI();
+        if (ok) {
+          playMonitorBeep(880, 0.075, 0.055);
+        }
+      } else {
+        isMuted = true;
+        updateAudioButtonUI();
+      }
+    });
+
+    // Déverrouillage automatique de l'AudioContext dès la première interaction sur la page
+    ['pointerdown', 'keydown', 'touchstart'].forEach((evtName) => {
+      document.addEventListener(
+        evtName,
+        () => {
+          if (!isMuted && (!audioCtx || audioCtx.state === 'suspended')) {
+            unlockAudioContext();
+          }
+        },
+        { passive: true }
+      );
+    });
 
     // Configuration et redimensionnement responsive du canvas ECG
     const canvas = document.getElementById('ecgCanvas');
@@ -365,9 +511,9 @@
     let x = 0;
     let lastY = height / 2;
     let speed = 2.5;
-    let boostMode = false;
     let beatTimer = 0;
     let beepTriggered = false;
+    let bpmAnimationFrameId = null;
 
     // Calcul de l'amplitude du cycle cardiaque (onde P, complexe QRS, onde T)
     function getECGOffset(phase) {
@@ -389,10 +535,27 @@
       return 0;
     }
 
-    // Boucle de dessin du tracé ECG en temps réel
+    // Boucle de dessin du tracé ECG et synchronisation sonore avec chaque pic R
     function drawECG() {
       if (width === 0 || height === 0) {
         resizeCanvas();
+      }
+
+      // Accélération progressive fluide sur 5000 ms lors de la phase de prise de pouls
+      if (boostMode) {
+        const accelDurationMs = 5000;
+        if (boostStartTime !== null) {
+          accelProgress = Math.min(1, (performance.now() - boostStartTime) / accelDurationMs);
+        } else {
+          accelProgress = Math.min(1, accelProgress + 0.0055);
+        }
+        // Courbe d'accélération douce (ease-in-out) de la vitesse et du rythme sur 5 secondes
+        const eased = accelProgress < 0.5
+          ? 2 * accelProgress * accelProgress
+          : 1 - Math.pow(-2 * accelProgress + 2, 2) / 2;
+        speed = 2.5 + eased * 4.6; // Accélère progressivement de 2.5 à 7.1 px/frame
+      } else {
+        speed = 2.5;
       }
 
       ctx.fillStyle = 'rgba(4, 7, 10, 0.06)';
@@ -401,15 +564,23 @@
 
       beatTimer += speed * 0.008;
       if (beatTimer >= 1) {
-        beatTimer = 0;
+        beatTimer -= 1;
         beepTriggered = false;
       }
 
+      // Déclenchement du bip à l'approche du pic R (phase ~ 0.22)
       if (beatTimer >= 0.22 && !beepTriggered) {
         beepTriggered = true;
         const initScreen = document.getElementById('initialScreen');
-        if (audioCtx && initScreen && initScreen.style.display !== 'none') {
-          playBeep(boostMode ? 1046 : 880, 0.07, 0.04);
+        if (!isMuted && initScreen && initScreen.style.display !== 'none') {
+          if (audioCtx && audioCtx.state === 'running') {
+            // Fréquence qui monte progressivement de ~880 Hz vers ~1120 Hz sur 5 secondes
+            const currentFreq = 880 + accelProgress * 240;
+            // Durée du bip légèrement plus courte quand le rythme s'accélère
+            const currentDur = 0.088 - accelProgress * 0.032;
+            const currentVol = 0.052 + accelProgress * 0.018;
+            playMonitorBeep(currentFreq, currentDur, currentVol);
+          }
         }
       }
 
@@ -433,6 +604,40 @@
       }
 
       requestAnimationFrame(drawECG);
+    }
+
+    // Rampe numérique fluide de la fréquence cardiaque affichée sur 5 secondes (68 BPM -> accélération -> 2027)
+    function animateBpmRamp(bpmEl, cohesionEl, durationMs = 5000) {
+      if (bpmAnimationFrameId) {
+        cancelAnimationFrame(bpmAnimationFrameId);
+      }
+      const startTime = performance.now();
+      const startBpm = 68;
+      const peakBpm = 185;
+      let highCohesionSet = false;
+
+      function step(now) {
+        const elapsed = now - startTime;
+        const t = Math.min(1, elapsed / durationMs);
+
+        if (!highCohesionSet && t >= 0.5) {
+          highCohesionSet = true;
+          cohesionEl.innerText = 'ÉLEVÉE';
+        }
+
+        if (t < 0.9) {
+          const rampT = t / 0.9;
+          const easedRamp = rampT * rampT;
+          const currentVal = Math.round(startBpm + (peakBpm - startBpm) * easedRamp);
+          bpmEl.innerText = String(currentVal);
+          bpmAnimationFrameId = requestAnimationFrame(step);
+        } else {
+          bpmEl.innerText = '2027';
+          cohesionEl.innerText = 'MAXIMALE';
+        }
+      }
+
+      bpmAnimationFrameId = requestAnimationFrame(step);
     }
 
     // Animation des confettis tricolores et dorés
@@ -471,42 +676,52 @@
       animateConfetti();
     }
 
-    // Déclenchement de la séquence de vœux au clic sur le bouton rouge
-    function triggerWishes() {
-      if (!audioCtx) {
-        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    let boostStartTime = null;
+    let revealTimeoutId = null;
+
+    // Déclenchement de la séquence d'accélération de 5 secondes puis de révélation des vœux
+    async function triggerWishes() {
+      if (!isMuted) {
+        await unlockAudioContext();
       }
-      if (audioCtx.state === 'suspended') {
-        audioCtx.resume();
+
+      if (revealTimeoutId) {
+        clearTimeout(revealTimeoutId);
       }
 
       boostMode = true;
-      speed = 5.5;
+      boostStartTime = performance.now();
+      accelProgress = 0;
 
       const bpmEl = document.getElementById('bpmVal');
       const cohesionEl = document.getElementById('cohesionVal');
       const statusTextEl = document.getElementById('statusText');
       const statusDotEl = document.getElementById('statusDot');
+      const pulseBtnEl = document.getElementById('pulseBtn');
 
-      bpmEl.innerText = '2027';
+      if (pulseBtnEl) {
+        pulseBtnEl.disabled = true;
+        pulseBtnEl.style.opacity = '0.75';
+        pulseBtnEl.style.cursor = 'default';
+      }
+
       bpmEl.classList.add('red');
-      cohesionEl.innerText = 'MAXIMALE';
-      statusTextEl.innerText = 'RYTHME CARDIAQUE OPTIMAL // VŒUX TRANSMIS';
+      animateBpmRamp(bpmEl, cohesionEl, 5000);
+
+      cohesionEl.innerText = 'EN HAUSSE';
+      statusTextEl.innerText = 'ACCÉLÉRATION DU RYTHME // PRISE DU POULS 2027';
       statusDotEl.style.background = '#ff2a4b';
       statusDotEl.style.boxShadow = '0 0 10px #ff2a4b';
 
-      // Court carillon ascendant via Web Audio API
-      playBeep(523.25, 0.12, 0.08);
-      setTimeout(() => playBeep(659.25, 0.12, 0.08), 130);
-      setTimeout(() => playBeep(783.99, 0.12, 0.08), 260);
-      setTimeout(() => playBeep(1046.50, 0.35, 0.1), 400);
-
-      // Révélation de l'écran de vœux après accélération du tracé
-      setTimeout(() => {
+      // Révélation de l'écran de vœux après 5000 ms (5 secondes) d'accélération
+      revealTimeoutId = setTimeout(() => {
+        cohesionEl.innerText = 'MAXIMALE';
+        statusTextEl.innerText = 'RYTHME CARDIAQUE OPTIMAL // VŒUX TRANSMIS';
         document.getElementById('initialScreen').style.display = 'none';
         document.getElementById('wishesScreen').style.display = 'block';
+        playCelebrationChime();
         launchConfetti();
-      }, 1100);
+      }, 5000);
     }
 
     document.getElementById('pulseBtn').addEventListener('click', triggerWishes);
@@ -519,6 +734,7 @@
 
     // Démarrage de l'animation dès le chargement complet de la fenêtre
     window.onload = function () {
+      updateAudioButtonUI();
       resizeCanvas();
       lastY = height / 2;
       drawECG();
