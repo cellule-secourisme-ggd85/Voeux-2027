@@ -212,33 +212,59 @@
       text-align: center;
     }
 
+    @keyframes subtleButtonPulse {
+      0%, 100% {
+        transform: scale(1);
+        box-shadow: 0 0 18px rgba(217, 30, 54, 0.45), 0 0 0 0 rgba(255, 42, 75, 0.25);
+      }
+      50% {
+        transform: scale(1.03);
+        box-shadow: 0 0 28px rgba(255, 42, 75, 0.72), 0 0 0 6px rgba(255, 42, 75, 0);
+      }
+    }
+
     .btn-pulse {
       background: linear-gradient(135deg, #d91e36, #9b1123);
       color: #ffffff;
-      border: 1px solid rgba(255, 255, 255, 0.18);
-      padding: 16px 32px;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      padding: 14px 32px;
       font-family: 'Montserrat', sans-serif;
       font-size: 1.05rem;
       font-weight: 700;
       border-radius: 50px;
       cursor: pointer;
-      box-shadow: 0 0 25px rgba(217, 30, 54, 0.5);
-      transition: transform 0.2s ease, box-shadow 0.2s ease;
+      box-shadow: 0 0 18px rgba(217, 30, 54, 0.45);
+      animation: subtleButtonPulse 2.4s ease-in-out infinite;
+      transition: transform 0.2s ease, box-shadow 0.2s ease, opacity 0.2s ease;
       text-transform: uppercase;
       letter-spacing: 1px;
       display: inline-flex;
+      flex-direction: column;
       align-items: center;
       justify-content: center;
-      gap: 10px;
+      gap: 3px;
     }
 
-    .btn-pulse:hover {
-      transform: scale(1.05);
-      box-shadow: 0 0 35px rgba(217, 30, 54, 0.85);
+    .btn-pulse:hover:not(:disabled) {
+      animation-play-state: paused;
+      transform: scale(1.045);
+      box-shadow: 0 0 32px rgba(255, 42, 75, 0.82);
     }
 
-    .btn-pulse:active {
+    .btn-pulse:active:not(:disabled) {
       transform: scale(0.98);
+    }
+
+    .btn-pulse:disabled {
+      animation: none;
+    }
+
+    .btn-subtext {
+      font-size: 0.72rem;
+      font-weight: 400;
+      text-transform: lowercase;
+      letter-spacing: 0.8px;
+      color: rgba(255, 255, 255, 0.8);
     }
 
     /* Écran de révélation des vœux */
@@ -333,7 +359,7 @@
             <div class="vital-value">99%</div>
           </div>
           <div class="vital-item">
-            <label>INDICE FORMATION</label>
+            <label>INDICE MOTIVATION</label>
             <div class="vital-value gold" id="cohesionVal">OPTIMAL</div>
           </div>
         </aside>
@@ -341,7 +367,8 @@
 
       <div class="action-zone">
         <button type="button" class="btn-pulse" id="pulseBtn">
-          <span>💙 Prendre le pouls de 2027 💙 </span>
+          <span>💙 Prendre le pouls de 2027 💙</span>
+          <span class="btn-subtext">cliquez ici</span>
         </button>
       </div>
     </section>
